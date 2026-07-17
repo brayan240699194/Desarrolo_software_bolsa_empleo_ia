@@ -1,0 +1,18 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-gray-50 text-gray-900 antialiased;
+  }
+}
+
+@layer components {
+  .card-shadow {
+    @apply shadow-sm border border-gray-100;
+  }
+  .card-shadow-lg {
+    @apply shadow-md border border-gray-200;
+  }
+}

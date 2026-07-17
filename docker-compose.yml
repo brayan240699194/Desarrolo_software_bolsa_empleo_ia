@@ -1,0 +1,89 @@
+version: '3.8'
+
+# ============================================
+# Bolsa de Empleo AI - Docker Compose
+# Levanta todos los servicios del sistema
+# ============================================
+
+services:
+  # PostgreSQL - Base de datos relacional
+  postgres:
+    image: postgres:15-alpine
+    container_name: bolsa_empleo_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bolsa_empleo_ai
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # MongoDB - Base de datos no relacional
+  mongodb:
+    image: mongo:7
+    container_name: bolsa_empleo_mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Backend API - Node.js + Express
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bolsa_empleo_backend
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      PORT: 3001
+      NODE_ENV: production
+      PG_HOST: postgres
+      PG_PORT: 5432
+      PG_DATABASE: bolsa_empleo_ai
+      PG_USER: postgres
+      PG_PASSWORD: postgres123
+      MONGODB_URI: mongodb://mongodb:27017/bolsa_empleo_ai
+      JWT_SECRET: tu_jwt_secret_super_seguro
+      JWT_EXPIRES_IN: 7d
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OPENAI_MODEL: gpt-4o-mini
+      FRONTEND_URL: http://localhost:3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+
+  # Frontend - Next.js
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: bolsa_empleo_frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  mongo_data:
